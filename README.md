@@ -1,25 +1,40 @@
 # Discord Rename Bot
 
-A Rust bot that renames server members based on their Discord roles. Each member's nickname is built from a configurable clan tag, an optional role prefix, and their base display name.
+A Rust bot that renames server members based on their Discord roles. Nicknames are built from an optional clan tag (for clan members only), an optional role prefix, and the member's base display name.
 
 ## Nickname format
+
+**Clan members** (have `clan_role`):
 
 ```
 <clan_tag> <role_prefix> <base_name>
 ```
 
-Examples with `clan_tag = "[CLAN]"`:
+**Everyone else:**
 
-| Member roles | Resulting nickname |
-|---|---|
-| `master` | `[CLAN] ☆☆☆ Alice` |
-| `officer` only | `[CLAN] ★★ Alice` |
-| No prefixed role | `[CLAN] Alice` |
+```
+<role_prefix> <base_name>    (if they have a prefixed role)
+<base_name>                  (if they have no prefixed role)
+```
+
+Examples with `clan_tag = "[CLAN]"` and `clan_role_name = "clan"`:
+
+| Member | Roles | Resulting nickname |
+|---|---|---|
+| Clan member | `clan` + `master` | `[CLAN] ☆☆☆ Alice` |
+| Clan member | `clan` only | `[CLAN] Alice` |
+| Non-clan member | `master` | `☆☆☆ Alice` |
+| Non-clan member | none | `Alice` (unchanged) |
+
+The clan tag is **never** added to members without `clan_role`. If a non-clan member already has the clan tag, it is removed.
+
+If neither `clan_role_name` nor `clan_role_id` is set, the bot leaves clan tags untouched — it won't add or remove them, but still manages role prefixes.
 
 The bot:
 
 - Skips members whose nickname is already correct
-- Adds a prefix when one is missing
+- Adds a clan tag only for members with `clan_role`
+- Adds a role prefix when one is missing
 - Updates the prefix when it does not match the member's highest-priority role
 - Removes stale prefixes when a member no longer has a prefixed role
 - Uses role priority from the config (first matching role wins)
@@ -58,6 +73,7 @@ Edit `config.toml`:
 [guild]
 id = 123456789012345678
 clan_tag = "[CLAN]"
+clan_role_name = "clan"
 
 # First matching role = highest priority
 [[roles]]

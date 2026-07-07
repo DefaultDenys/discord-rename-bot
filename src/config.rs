@@ -13,6 +13,27 @@ pub struct Config {
 pub struct GuildConfig {
     pub id: u64,
     pub clan_tag: String,
+    pub clan_role_name: Option<String>,
+    pub clan_role_id: Option<u64>,
+}
+
+impl GuildConfig {
+    pub fn clan_role(&self) -> RoleReference {
+        RoleReference {
+            name: self.clan_role_name.clone(),
+            id: self.clan_role_id,
+        }
+    }
+
+    pub fn clan_role_configured(&self) -> bool {
+        self.clan_role_name.is_some() || self.clan_role_id.is_some()
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RoleReference {
+    pub name: Option<String>,
+    pub id: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

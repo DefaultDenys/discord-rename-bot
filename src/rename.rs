@@ -8,7 +8,7 @@ use serenity::model::id::GuildId;
 use tokio::time::sleep;
 use tracing::{info, warn};
 
-use crate::config::{Config, RoleEntry};
+use crate::config::{Config, RoleEntry, RoleReference};
 use crate::nickname::{self, ResolvedRole};
 
 const RENAME_DELAY: Duration = Duration::from_millis(600);
@@ -24,6 +24,7 @@ pub struct GuildState {
 pub struct RenameService {
     pub config: Arc<Config>,
     pub resolved_roles: Vec<ResolvedRole>,
+    pub clan_role_id: Option<u64>,
     pub guild: GuildState,
 }
 
@@ -32,10 +33,16 @@ impl RenameService {
         let guild_id = GuildId::new(config.guild.id);
         let guild = load_guild_state(http, guild_id).await?;
         let resolved_roles = resolve_config_roles(&config.roles, &guild.roles);
+        let clan_role_id = resolve_role_reference(&config.guild.clan_role(), &guild.roles);
+
+        if config.guild.clan_role_configured() && clan_role_id.is_none() {
+            warn!("configured clan_role not found in guild");
+        }
 
         Ok(Self {
             config,
             resolved_roles,
+            clan_role_id,
             guild,
         })
     }
@@ -97,6 +104,9 @@ impl RenameService {
         }
 
         let member_role_ids: Vec<u64> = member.roles.iter().map(|id| id.get()).collect();
+        let has_clan_role = self
+            .clan_role_id
+            .is_some_and(|id| member_role_ids.contains(&id));
         let current_display = member.nick.as_deref();
         let desired = nickname::compute_nickname(
             current_display,
@@ -104,6 +114,8 @@ impl RenameService {
             &member_role_ids,
             &self.config,
             &self.resolved_roles,
+            self.config.guild.clan_role_configured(),
+            has_clan_role,
         );
 
         let current = current_display.unwrap_or(&member.user.name);
@@ -170,6 +182,34 @@ async fn load_guild_state(http: &Http, guild_id: GuildId) -> Result<GuildState> 
     })
 }
 
+fn resolve_role_reference(
+    reference: &RoleReference,
+    guild_roles: &HashMap<RoleId, Role>,
+) -> Option<u64> {
+    resolve_role_id(reference, guild_roles).map(|id| id.get())
+}
+
+fn resolve_role_id(
+    reference: &RoleReference,
+    guild_roles: &HashMap<RoleId, Role>,
+) -> Option<RoleId> {
+    if let Some(id) = reference.id {
+        let role_id = RoleId::new(id);
+        if guild_roles.contains_key(&role_id) {
+            return Some(role_id);
+        }
+    }
+
+    if let Some(name) = &reference.name {
+        return guild_roles
+            .values()
+            .find(|role| role.name.eq_ignore_ascii_case(name))
+            .map(|role| role.id);
+    }
+
+    None
+}
+
 fn resolve_config_roles(
     entries: &[RoleEntry],
     guild_roles: &HashMap<RoleId, Role>,
@@ -181,23 +221,12 @@ fn resolve_config_roles(
             continue;
         };
 
-        let role_id = if let Some(id) = entry.id {
-            let role_id = RoleId::new(id);
-            if guild_roles.contains_key(&role_id) {
-                Some(role_id)
-            } else {
-                None
-            }
-        } else if let Some(name) = &entry.name {
-            guild_roles
-                .values()
-                .find(|role| role.name.eq_ignore_ascii_case(name))
-                .map(|role| role.id)
-        } else {
-            None
+        let reference = RoleReference {
+            name: entry.name.clone(),
+            id: entry.id,
         };
 
-        let Some(role_id) = role_id else {
+        let Some(role_id) = resolve_role_id(&reference, guild_roles) else {
             warn!(
                 priority,
                 role_name = entry.name.as_deref().unwrap_or("<unnamed>"),

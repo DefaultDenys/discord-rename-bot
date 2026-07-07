@@ -4,8 +4,11 @@
 [guild]
 # Right-click your server → Copy Server ID (enable Developer Mode in Discord settings)
 id = 123456789012345678
-# Clan tag prepended to every member nickname
+# Clan tag used only for members who have the clan role below
 clan_tag = "[CLAN]"
+# Members with this role get the clan tag; everyone else keeps their name without it
+clan_role_name = "clan"
+# clan_role_id = 987654321098765432
 
 # Roles are listed in priority order: the first matching role wins.
 # Use either `name` (case-insensitive) or `id` (preferred) to identify a role.
