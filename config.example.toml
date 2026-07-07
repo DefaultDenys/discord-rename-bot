@@ -1,0 +1,28 @@
+# Copy this file to config.toml and fill in your guild ID and roles.
+# The bot token is read from the DISCORD_TOKEN environment variable or a .env file.
+
+[guild]
+# Right-click your server → Copy Server ID (enable Developer Mode in Discord settings)
+id = 123456789012345678
+# Clan tag prepended to every member nickname
+clan_tag = "[CLAN]"
+
+# Roles are listed in priority order: the first matching role wins.
+# Use either `name` (case-insensitive) or `id` (preferred) to identify a role.
+# Omit `prefix` for roles that should not add a prefix.
+
+[[roles]]
+name = "master"
+prefix = "☆☆☆"
+
+[[roles]]
+name = "officer"
+prefix = "★★"
+
+[[roles]]
+name = "veteran"
+prefix = "★"
+
+# Example role without a prefix — members with only this role get no role prefix.
+[[roles]]
+name = "member"
