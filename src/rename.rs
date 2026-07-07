@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use serenity::all::{EditMember, Http, Member, Role, RoleId, UserId};
 use serenity::model::id::GuildId;
 use tokio::time::sleep;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::config::{Config, RoleEntry, RoleReference};
 use crate::nickname::{self, ResolvedRole};
@@ -18,6 +18,7 @@ pub struct GuildState {
     pub id: GuildId,
     pub roles: HashMap<RoleId, Role>,
     pub bot_top_role: u64,
+    pub owner_id: UserId,
 }
 
 #[derive(Clone)]
@@ -37,6 +38,21 @@ impl RenameService {
 
         if config.guild.clan_role_configured() && clan_role_id.is_none() {
             warn!("configured clan_role not found in guild");
+        }
+
+        info!(
+            clan_tag = %config.guild.clan_tag,
+            clan_role_id = ?clan_role_id,
+            resolved_prefix_roles = resolved_roles.len(),
+            "rename service ready"
+        );
+        for role in &resolved_roles {
+            info!(
+                role_id = role.role_id,
+                prefix = %role.prefix,
+                priority = role.priority,
+                "resolved prefix role"
+            );
         }
 
         Ok(Self {
@@ -90,6 +106,16 @@ impl RenameService {
         stats.checked += 1;
 
         if member.user.bot {
+            debug!(user = %member.user.name, "skipped: bot account");
+            stats.skipped += 1;
+            return;
+        }
+
+        if member.user.id == self.guild.owner_id {
+            info!(
+                user = %member.user.name,
+                "skipped: server owner — Discord does not allow bots to rename the server owner"
+            );
             stats.skipped += 1;
             return;
         }
@@ -97,7 +123,9 @@ impl RenameService {
         if !can_manage_member(&self.guild, &member.roles) {
             warn!(
                 user = %member.user.name,
-                "skipping member above bot role hierarchy"
+                bot_top_role = self.guild.bot_top_role,
+                member_top_role = highest_role_position(&self.guild.roles, &member.roles),
+                "skipped: member above bot role hierarchy — move the bot's role higher in Server Settings → Roles"
             );
             stats.skipped += 1;
             return;
@@ -120,6 +148,14 @@ impl RenameService {
 
         let current = current_display.unwrap_or(&member.user.name);
         if desired == current {
+            info!(
+                user = %member.user.name,
+                current = %current,
+                desired = %desired,
+                roles = ?member_role_ids,
+                has_clan_role,
+                "skipped: nickname already matches"
+            );
             stats.skipped += 1;
             return;
         }
@@ -139,11 +175,7 @@ impl RenameService {
                 stats.updated += 1;
             }
             Err(error) => {
-                warn!(
-                    user = %member.user.name,
-                    error = %error,
-                    "failed to update nickname"
-                );
+                log_nickname_error(&member, &self.guild, &error);
                 stats.failed += 1;
             }
         }
@@ -179,7 +211,37 @@ async fn load_guild_state(http: &Http, guild_id: GuildId) -> Result<GuildState> 
         id: guild_id,
         roles: partial.roles,
         bot_top_role,
+        owner_id: partial.owner_id,
     })
+}
+
+fn log_nickname_error(member: &Member, guild: &GuildState, error: &serenity::Error) {
+    let user = &member.user.name;
+    let error_message = error.to_string();
+
+    if member.user.id == guild.owner_id {
+        warn!(
+            user = %user,
+            "cannot rename server owner — Discord does not allow bots to change the owner's nickname; test with a non-owner member"
+        );
+        return;
+    }
+
+    if error_message.contains("Missing Permissions") {
+        warn!(
+            user = %user,
+            bot_top_role = guild.bot_top_role,
+            member_top_role = highest_role_position(&guild.roles, &member.roles),
+            "missing permissions to rename member — ensure the bot has 'Manage Nicknames' and its role is above this member's highest role"
+        );
+        return;
+    }
+
+    warn!(
+        user = %user,
+        error = %error_message,
+        "failed to update nickname"
+    );
 }
 
 fn resolve_role_reference(
