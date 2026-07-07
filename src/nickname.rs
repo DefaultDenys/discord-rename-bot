@@ -97,7 +97,7 @@ fn truncate_nickname(mut nickname: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{GuildConfig, RoleEntry};
+    use crate::config::{BotConfig, GuildConfig, RoleEntry};
 
     const CLAN_TAG: &str = "[CLAN]";
     const CLAN_ROLE_ID: u64 = 50;
@@ -120,6 +120,7 @@ mod tests {
                 clan_role_name,
                 clan_role_id,
             },
+            bot: BotConfig::default(),
             roles: vec![
                 RoleEntry {
                     name: Some("master".to_string()),

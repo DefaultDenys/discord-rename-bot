@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use serenity::all::{Context, EventHandler, GuildId, Message, Ready};
+use serenity::all::{Context, EventHandler, GuildId, Message, OnlineStatus, Ready};
 use serenity::model::event::GuildMemberUpdateEvent;
 use serenity::model::guild::Member;
 use tracing::{error, info};
@@ -68,6 +68,14 @@ impl Handler {
 impl EventHandler for Handler {
     async fn ready(&self, ctx: Context, ready: Ready) {
         info!(user = %ready.user.name, "bot connected");
+
+        if let Some(activity) = self.config.bot.to_activity() {
+            info!(
+                activity = %self.config.bot.activity.as_deref().unwrap_or(""),
+                "setting bot activity"
+            );
+            ctx.set_presence(Some(activity), OnlineStatus::Online);
+        }
 
         match self.sync_all(&ctx).await {
             Some(stats) => info!(

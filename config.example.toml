@@ -1,31 +1,49 @@
-# Copy this file to config.toml and fill in your guild ID and roles.
-# The bot token is read from the DISCORD_TOKEN environment variable or a .env file.
+# Copy this file to config.toml and fill in your values.
+# Bot token: set DISCORD_TOKEN in a .env file or environment variable (see .env.example).
+
+# =============================================================================
+# Bot status (optional)
+# =============================================================================
+
+[bot]
+# Status line shown under the bot name (displays as "Watching …").
+# Omit this section entirely to leave the default Discord status.
+activity = "member nicknames"
+
+# =============================================================================
+# Guild settings
+# =============================================================================
 
 [guild]
-# Right-click your server → Copy Server ID (enable Developer Mode in Discord settings)
 id = 123456789012345678
-# Clan tag used only for members who have the clan role below
 clan_tag = "[CLAN]"
-# Members with this role get the clan tag; everyone else keeps their name without it
+
+# Clan role — pick ONE identification method:
+#
+# By name (case-insensitive):
 clan_role_name = "clan"
+#
+# By ID (preferred — uncomment and remove clan_role_name above):
 # clan_role_id = 987654321098765432
 
-# Roles are listed in priority order: the first matching role wins.
-# Use either `name` (case-insensitive) or `id` (preferred) to identify a role.
-# Omit `prefix` for roles that should not add a prefix.
+# Roles are listed in priority order: first matching entry wins.
+# Each role can be identified by `id` OR `name` (id is preferred).
 
+# Identify role by ID:
 [[roles]]
-name = "master"
+id = 111111111111111111
 prefix = "☆☆☆"
 
+# Identify role by name:
 [[roles]]
 name = "officer"
 prefix = "★★"
 
+# Identify role by ID:
 [[roles]]
-name = "veteran"
+id = 333333333333333333
 prefix = "★"
 
-# Example role without a prefix — members with only this role get no role prefix.
+# Role without prefix (by name) — listed for reference, does not affect nicknames:
 [[roles]]
 name = "member"

@@ -2,11 +2,31 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
+use serenity::all::ActivityData;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Config {
     pub guild: GuildConfig,
     pub roles: Vec<RoleEntry>,
+    #[serde(default)]
+    pub bot: BotConfig,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct BotConfig {
+    /// Status text shown under the bot name (displays as "Watching …").
+    pub activity: Option<String>,
+}
+
+impl BotConfig {
+    pub fn to_activity(&self) -> Option<ActivityData> {
+        let text = self.activity.as_deref()?.trim();
+        if text.is_empty() {
+            return None;
+        }
+
+        Some(ActivityData::watching(text))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -55,5 +75,27 @@ impl Config {
             .iter()
             .filter_map(|role| role.prefix.clone())
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serenity::model::gateway::ActivityType;
+
+    #[test]
+    fn activity_uses_watching() {
+        let bot = BotConfig {
+            activity: Some("member nicknames".to_string()),
+        };
+        let activity = bot.to_activity().unwrap();
+        assert_eq!(activity.name, "member nicknames");
+        assert_eq!(activity.kind, ActivityType::Watching);
+    }
+
+    #[test]
+    fn activity_none_when_unset() {
+        let bot = BotConfig::default();
+        assert!(bot.to_activity().is_none());
     }
 }

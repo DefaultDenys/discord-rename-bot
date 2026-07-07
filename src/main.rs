@@ -39,7 +39,7 @@ async fn main() -> Result<()> {
         | GatewayIntents::GUILD_MESSAGES
         | GatewayIntents::MESSAGE_CONTENT;
 
-    let handler = Handler::new(config);
+    let handler = Handler::new(config.clone());
     let mut client = Client::builder(token, intents)
         .event_handler(handler)
         .await
